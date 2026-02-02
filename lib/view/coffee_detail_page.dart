@@ -1,13 +1,15 @@
+import 'package:app_cafehub/view/payment_page.dart';
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/order_item.dart';
-import 'orders_page.dart';
-import 'home_page.dart';
+import '../models/cart_item.dart';
+import 'cart_page.dart';
+import 'order_confirmed_page.dart';
 
 class CoffeeDetailPage extends StatelessWidget {
-  final Coffee coffee;
+  final coffee;
 
   const CoffeeDetailPage({super.key, required this.coffee});
 
@@ -54,6 +56,7 @@ class CoffeeDetailPage extends StatelessWidget {
               style: const TextStyle(fontSize: 15),
             ),
             const Spacer(),
+
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
@@ -61,13 +64,17 @@ class CoffeeDetailPage extends StatelessWidget {
                   backgroundColor: Colors.brown,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                onPressed: () => _orderNow(context),
+
+                onPressed: () => _addToCart(context),
                 child: const Text(
-                  "Order Now",
+                  "Add to Cart",
                   style: TextStyle(fontSize: 19, color: Colors.white),
                 ),
               ),
             ),
+
+            const SizedBox(height: 8),
+
             SizedBox(
               width: double.infinity,
               child: OutlinedButton(
@@ -75,9 +82,9 @@ class CoffeeDetailPage extends StatelessWidget {
                   side: const BorderSide(color: Colors.brown),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                onPressed: () => _viewOrders(context),
+                onPressed: () => _orderNow(context),
                 child: const Text(
-                  "View Orders",
+                  "Order Now",
                   style: TextStyle(fontSize: 18, color: Colors.brown),
                 ),
               ),
@@ -88,7 +95,44 @@ class CoffeeDetailPage extends StatelessWidget {
     );
   }
 
+  Future<void> _addToCart(BuildContext context) async {
+    final prefs = await SharedPreferences.getInstance();
+    final userId = prefs.getString('current_user');
 
+    if (userId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No user logged in')),
+      );
+      return;
+    }
+
+    final boxName = 'cart_$userId';
+
+    Box<CartItem> cartBox;
+    if (!Hive.isBoxOpen(boxName)) {
+      cartBox = await Hive.openBox<CartItem>(boxName);
+    } else {
+      cartBox = Hive.box<CartItem>(boxName);
+    }
+
+    await cartBox.add(
+      CartItem(
+        name: coffee.name,
+        price: coffee.price,
+        quantity: 1,
+        image: coffee.image,
+      ),
+    );
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Added to cart')),
+    );
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CartPage()),
+    );
+  }
   Future<void> _orderNow(BuildContext context) async {
     final prefs = await SharedPreferences.getInstance();
     final userId = prefs.getString('current_user');
@@ -100,53 +144,42 @@ class CoffeeDetailPage extends StatelessWidget {
       return;
     }
 
-    final boxName = 'orders_$userId';
-
+    final ordersBoxName = 'orders_$userId';
     Box<OrderItem> ordersBox;
-    if (!Hive.isBoxOpen(boxName)) {
-      ordersBox = await Hive.openBox<OrderItem>(boxName);
+    if (!Hive.isBoxOpen(ordersBoxName)) {
+      ordersBox = await Hive.openBox<OrderItem>(ordersBoxName);
     } else {
-      ordersBox = Hive.box<OrderItem>(boxName);
+      ordersBox = Hive.box<OrderItem>(ordersBoxName);
     }
 
-    await ordersBox.add(
-      OrderItem(
-        userId: userId,
-        name: coffee.name,
-        price: coffee.price,
-        quantity: 1,
-        imageUrl: coffee.image,
-        dateTime: DateTime.now(),
-        status: 'Pending',
-      ),
+    final order = OrderItem(
+      userId: userId,
+      name: coffee.name,
+      price: coffee.price,
+      quantity: 1,
+      imageUrl: coffee.image,
+      dateTime: DateTime.now(),
+      status: 'Pending',
     );
 
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (_) => OrdersPage(userId: userId),
-      ),
-    );
-  }
+    await ordersBox.add(order);
 
-  Future<void> _viewOrders(BuildContext context) async {
-    final prefs = await SharedPreferences.getInstance();
-    final userId = prefs.getString('current_user');
-
-    if (userId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No user logged in')),
-      );
-      return;
+    final cartBoxName = 'cart_$userId';
+    Box<CartItem> cartBox;
+    if (!Hive.isBoxOpen(cartBoxName)) {
+      cartBox = await Hive.openBox<CartItem>(cartBoxName);
+    } else {
+      cartBox = Hive.box<CartItem>(cartBoxName);
     }
 
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => OrdersPage(userId: userId),
+        builder: (_) => PaymentPage(
+          orderedItems: cartBox.values.toList(),
+          userId: userId,
+        ),
       ),
     );
   }
-
 }
-

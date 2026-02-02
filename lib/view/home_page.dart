@@ -347,39 +347,6 @@ class _HomePageState extends State<HomePage> {
     ],
   };
 
-  void addToCart(Coffee coffee) async {
-    final prefs = await SharedPreferences.getInstance();
-    final userId = prefs.getString('current_user');
-
-    Box<CartItem> box;
-    if (Hive.isBoxOpen('cart_$userId')) {
-      box = Hive.box<CartItem>('cart_$userId');
-    } else {
-      box = await Hive.openBox<CartItem>('cart_$userId');
-    }
-
-    final existingItem = box.values.firstWhere(
-          (item) => item.name == coffee.name,
-      orElse: () => CartItem(name: '', price: 0, image: '', quantity: 0),
-    );
-
-    if (existingItem.name.isNotEmpty) {
-      existingItem.quantity += 1;
-      existingItem.save();
-    } else {
-      box.add(CartItem(
-        name: coffee.name,
-        price: coffee.price,
-        image: coffee.image,
-        quantity: 1,
-      ));
-    }
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${coffee.name} added to cart')),
-    );
-  }
-
   void orderNow(Coffee coffee,) async {
     final prefs = await SharedPreferences.getInstance();
     final userId = prefs.getString('userId') ?? 'default';
@@ -420,29 +387,38 @@ class _HomePageState extends State<HomePage> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFFFF4EC),
-
       bottomNavigationBar: BottomNavigationBar(
-        currentIndex: 0,
+        currentIndex: 1,
         selectedItemColor: Colors.brown,
         unselectedItemColor: Colors.grey,
         onTap: (index) {
-          if (index == 1) {
-            Navigator.push(
+          if (index == 0) {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (_) => const HomePage()),
+            );
+          } else if (index == 1) {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (_) => OrdersPage(userId: "default")),
+            );
+          } else if (index == 2) {
+            Navigator.pushReplacement(
               context,
               MaterialPageRoute(builder: (_) => const CartPage()),
             );
-          } else if (index == 2) {
-            Navigator.push(
+          } else if (index == 3) {
+            Navigator.pushReplacement(
               context,
               MaterialPageRoute(builder: (_) => const ProfilePage()),
             );
           }
         },
-
         items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: ''),
-          BottomNavigationBarItem(icon: Icon(Icons.shopping_cart), label: ''),
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: ''),
+          BottomNavigationBarItem(icon: Icon(Icons.home), label: "Home"),
+          BottomNavigationBarItem(icon: Icon(Icons.receipt), label: ""),
+          BottomNavigationBarItem(icon: Icon(Icons.shopping_cart), label: "Cart"),
+          BottomNavigationBarItem(icon: Icon(Icons.person), label: "Account"),
         ],
       ),
 
@@ -606,11 +582,6 @@ class _HomePageState extends State<HomePage> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  IconButton(
-                    icon: const Icon(Icons.shopping_cart_checkout_outlined,
-                        color: Colors.brown),
-                    onPressed: () => addToCart(coffee),
-                  ),
                 ],
               ),
             ),
